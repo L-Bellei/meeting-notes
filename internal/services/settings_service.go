@@ -8,17 +8,24 @@ import (
 )
 
 var validSettings = map[string]func(string) error{
-	"user_name":             func(string) error { return nil },
-	"claude_code_token":     func(string) error { return nil },
-	"claude_code_model":     func(string) error { return nil },
-	"auto_generate":         validateEnum("true", "false"),
-	"whisper_language":      validateEnum("pt", "en", "es", "auto"),
-	"whisper_model":         validateEnum("tiny", "base", "small", "medium", "large"),
-	"whisper_device":        validateEnum("auto", "gpu", "cpu"),
-	"keep_audio":            validateEnum("true", "false"),
-	"recording_hotkey":      func(string) error { return nil },
-	"meeting_name_template": func(string) error { return nil },
-	"sidebar_pinned":        validateEnum("true", "false"),
+	"ai_provider":                     validateEnum("claude-code", "gemini-api", "github-copilot"),
+	"user_name":                       func(string) error { return nil },
+	"claude_code_token":               func(string) error { return nil },
+	"claude_code_model":               func(string) error { return nil },
+	"gemini_api_key":                  func(string) error { return nil },
+	"gemini_model":                    func(string) error { return nil },
+	"gemini_free_data_consent":        validateEnum("true", "false"),
+	"gemini_paid_model_confirmed_for": func(string) error { return nil },
+	"copilot_data_consent":            validateEnum("true", "false"),
+	"copilot_model":                   func(string) error { return nil },
+	"auto_generate":                   validateEnum("true", "false"),
+	"whisper_language":                validateEnum("pt", "en", "es", "auto"),
+	"whisper_model":                   validateEnum("tiny", "base", "small", "medium", "large"),
+	"whisper_device":                  validateEnum("auto", "gpu", "cpu"),
+	"keep_audio":                      validateEnum("true", "false"),
+	"recording_hotkey":                func(string) error { return nil },
+	"meeting_name_template":           func(string) error { return nil },
+	"sidebar_pinned":                  validateEnum("true", "false"),
 }
 
 func validateEnum(allowed ...string) func(string) error {

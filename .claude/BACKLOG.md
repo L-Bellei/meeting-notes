@@ -4,12 +4,6 @@ Itens fora do escopo das features já implementadas. Para features com plano ati
 
 ---
 
-## Features com plano pronto (não iniciadas)
-
-- _(nenhuma — todos os planos em `docs/superpowers/plans/` já foram implementados)_
-
----
-
 ## Features futuras (não brainstormadas)
 
 - **Notificações de pipeline** — notificação nativa do Windows quando o processamento de uma reunião termina. Acordada, ainda não brainstormada. `git.sr.ht/~jackmordaunt/go-toast/v2` já está no `go.mod` como dependência indireta, sem uso direto.
@@ -19,6 +13,9 @@ Itens fora do escopo das features já implementadas. Para features com plano ati
 
 ## Débitos técnicos
 
+- **Validação desktop da seleção de modelos Copilot pendente** — o usuário escolheu manter o app
+  aberto. Após encerrar pelo menu da bandeja e reconstruir, validar no app nativo a lista da conta,
+  persistência e modelo selecionado sem disparar geração; geração real do Copilot já foi confirmada.
 - **Vulkan não homologado em GPU AMD real** — a feature de 2026-08-30 foi validada forçando Vulkan na RTX 2050 (`WHISPER_FORCE_BACKEND=vulkan`). Primeira máquina AMD disponível: instalar, conferir `gpu_vendor: amd` e `gpu_backend: vulkan` no `/health`, transcrever e comparar tempo com CPU. Se falhar, o fallback por chamada cai em CPU — não trava a reunião; verificar também um modelo não-medium (só o GGML do medium foi provado no smoke).
 - **Modelo GGML baixado sob demanda na primeira transcrição Vulkan** — sem barra de progresso; ~540 MB (medium q5_0). Se incomodar, pré-baixar ao salvar o seletor em GPU ou expor progresso via `/health`.
 - **Drift de tipo nos campos Vulkan do health** — Python emite `gpu_vendor/gpu_backend: null`, o Go decodifica em `string` zero-value e os mirrors reemitem `""`, mas `useAudioHealth.ts` tipa `| null`; sem bug em runtime (comparações estritas contra valores reais), corrigir eventualmente com `*string` no `HealthResponse` ou `"" |` no union TS.

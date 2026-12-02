@@ -14,14 +14,24 @@ import (
 )
 
 type fakeAI struct {
-	summaryText      string
-	keyPoints        []string
-	tasks            []ai.TaskSuggestion
-	err              error
-	lastCustomPrompt string
-	lastSummaryPrompt string
+	summaryText         string
+	keyPoints           []string
+	tasks               []ai.TaskSuggestion
+	err                 error
+	lastCustomPrompt    string
+	lastSummaryPrompt   string
 	lastKeyPointsPrompt string
-	lastTasksPrompt string
+	lastTasksPrompt     string
+}
+
+type modelAwareFakeAI struct {
+	*fakeAI
+	modelUsed string
+}
+
+func (f *modelAwareFakeAI) GenerateSummaryWithModel(ctx context.Context, transcript, notes, customPrompt string) (string, string, int, int, error) {
+	content, inputTokens, outputTokens, err := f.fakeAI.GenerateSummary(ctx, transcript, notes, customPrompt)
+	return content, f.modelUsed, inputTokens, outputTokens, err
 }
 
 func (f *fakeAI) GenerateSummary(ctx context.Context, transcript, notes, customPrompt string) (string, int, int, error) {
@@ -140,6 +150,21 @@ func TestSummaryService_Generate(t *testing.T) {
 	}
 	if got.InputTokens != 100 || got.OutputTokens != 50 {
 		t.Errorf("Tokens = %d/%d", got.InputTokens, got.OutputTokens)
+	}
+}
+
+func TestSummaryService_Generate_StoresProviderAndModel(t *testing.T) {
+	fake := &modelAwareFakeAI{
+		fakeAI:    &fakeAI{summaryText: "Resumo Gemini"},
+		modelUsed: "gemini-api:gemini-3.8-flash",
+	}
+	svc, meeting := newSummaryTestService(t, fake)
+	got, err := svc.Generate(context.Background(), meeting, "")
+	if err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	if got.ModelUsed != fake.modelUsed {
+		t.Fatalf("ModelUsed = %q, want %q", got.ModelUsed, fake.modelUsed)
 	}
 }
 

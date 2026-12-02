@@ -111,7 +111,12 @@ export function MeetingDetail({ meetingId, onDeleted, highlightQuery, onOpenSett
       )}
       {meeting.transcript && aiConfigured && aiValid === false && (
         <div className="mx-4 mt-3 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive flex items-center justify-between gap-3">
-          <span><span className="font-semibold">Chave de IA inválida — </span>verifique sua chave de API.</span>
+          <span>
+            <span className="font-semibold">
+              {settings?.ai_provider === "github-copilot" ? "GitHub Copilot desconectado — " : "Chave de IA inválida — "}
+            </span>
+            {settings?.ai_provider === "github-copilot" ? "conecte sua conta nas Configurações." : "verifique sua chave de API."}
+          </span>
           {onOpenSettings && (
             <button onClick={onOpenSettings} className="underline whitespace-nowrap hover:opacity-80">Abrir Configurações</button>
           )}

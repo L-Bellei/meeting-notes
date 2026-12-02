@@ -1,13 +1,13 @@
 # Meeting Notes — Guia para o Agente
 
 ## O que é este projeto
-Aplicação desktop local (Wails v2) que grava reuniões, transcreve com Whisper e gera resumo, pontos-chave e tasks pela assinatura Claude (Claude Code headless). Single-user, sem autenticação.
+Aplicação desktop local (Wails v2) que grava reuniões, transcreve com Whisper e gera resumo, pontos-chave e tasks pelo Claude Code headless, Google Gemini API ou GitHub Copilot CLI. Single-user, sem autenticação.
 
 ## Stack
 - **Backend:** Go 1.22+, chi v5, modernc/sqlite (sem CGO), uuid
 - **Desktop:** Wails v2 (WebView2 no Windows)
 - **Frontend:** React 19 + TypeScript, Tailwind CSS, React Query v5, @dnd-kit
-- **AI:** Claude via subscription — Claude Code headless (`internal/ai/claude_code_client.go`)
+- **AI:** Claude Code/GitHub Copilot via assinatura ou Google Gemini API (`internal/ai/`)
 - **Áudio:** componente Python separado (Whisper + loopback de sistema)
 
 ## Arquitetura
@@ -16,7 +16,7 @@ cmd/
   api/          → servidor HTTP standalone
   desktop/      → entry point Wails
 internal/
-  ai/           → cliente Claude Code (subscription)
+  ai/           → clientes de IA, seleção dinâmica e validação de configuração
   audio/        → cliente para o serviço Python de áudio
   database/     → abertura do SQLite + migrations automáticas
   handlers/     → handlers HTTP (chi)
@@ -53,7 +53,7 @@ Planos em: `docs/superpowers/plans/`
 Em dev o audio-service sobe via `audio-service/.venv/Scripts/uvicorn.exe`; sem esse venv o auto-start é pulado (o app funciona, gravação não).
 
 ## Build do installer (Windows)
-Use **sempre** o `build.ps1` na raiz — ele é o caminho canônico. Não rode `wails build -nsis` direto: o `-nsis` empacota o conteúdo de `build/bin`, e sem a etapa de cópia do bundle PyInstaller o instalador sai **sem o audio-service**. O `build.ps1` faz `wails build -clean`, copia `audio-service/build/dist/audio-service` para `build/bin`, roda o NSIS e coleta o artefato em `dist/`.
+Use **sempre** o `build.ps1` na raiz — ele é o caminho canônico. Não rode `wails build -nsis` direto: o `-nsis` empacota o conteúdo de `build/bin`, e sem as etapas de cópia o instalador sai **sem os serviços empacotados**. O `build.ps1` faz `wails build -clean`, copia os bundles de `audio-service` e GitHub Copilot CLI para `build/bin`, roda o NSIS e coleta o artefato em `dist/`.
 
 ```powershell
 .\build.ps1 -PreflightOnly   # verifica ferramentas e assets sem compilar
@@ -62,13 +62,18 @@ Use **sempre** o `build.ps1` na raiz — ele é o caminho canônico. Não rode `
 .\build.ps1 -Version 2.4.0   # também persiste a versão no wails.json
 ```
 
-O preflight encontra NSIS no `PATH` ou em `C:\Program Files (x86)\NSIS`; não é
+O build baixa automaticamente o CLI Copilot pinado quando ausente; `-PreflightOnly`
+permanece offline e exige o bundle previamente obtido. Para baixá-lo manualmente,
+rode `.\cmd\desktop\build\fetch-copilot-cli.ps1`. O preflight encontra NSIS no
+`PATH` ou em `C:\Program Files (x86)\NSIS`; não é
 necessário alterar o PATH global. `-NoNSIS` gera um ZIP com `meeting-notes.exe` e
-`audio-service/`, pois o app de produção procura o serviço ao lado do executável.
-Ambos os formatos exigem bundle PyInstaller válido e smoke test `/health`.
+`audio-service/` e `copilot-cli/` (incluindo a licença), pois o app de produção procura
+esses recursos ao lado do executável. Ambos os formatos exigem bundles válidos e smoke
+test `/health`.
 O instalador e o desinstalador abortam sem alterar os arquivos do produto se o
 Meeting Notes ou `audio-service.exe` estiver em execução; feche o app manualmente
-e tente novamente. Para validar essa proteção sem gerar um build completo, rode
+e tente novamente. Feche também o console interativo do Copilot antes de atualizar,
+pois o processo pode manter o executável bloqueado. Para validar a proteção sem gerar um build completo, rode
 `.\cmd\desktop\build\windows\installer\test-process-guard.ps1`.
 
 Com Go 1.27, use Wails CLI 2.17.1 ou posterior. O CLI 2.12.0 falha na geração de bindings
@@ -87,5 +92,9 @@ cd audio-service
 O bundle embarca CUDA desde 2026-08-29 (ver DECISIONS.md); o device é escolha do usuário nas Configurações (`whisper_device`), com fallback GPU→CPU por chamada. GPU não-NVIDIA usa whisper.cpp/Vulkan (DECISIONS 2026-08-30). Atualizar `productVersion` em `cmd/desktop/wails.json` (ou passar `-Version`) antes de cada release.
 
 Segundo pré-requisito desde 2026-08-30: o binário do whisper.cpp (Vulkan) em `audio-service/vendor/whispercpp/` — compilado com `.\audio-service\build\fetch-whispercpp.ps1` (versão pinada em `audio-service/build/whispercpp.version`; exige CMake, VS Build Tools 2022 C++ e Vulkan SDK). O `.spec` e o `build.ps1` abortam sem ele.
+
+O CLI Copilot está pinado em `cmd/desktop/build/copilot-cli.version`; o fetch verifica
+SHA-256 do arquivo ZIP, do executável extraído e da licença v1.0.107. O build inclui o
+executável sem alteração e não o instala globalmente.
 
 Release completa: bump de versão (via PR — `master` é protegido) → `build.ps1` → tag `vX.Y.Z` → GitHub Release com o instalador `.exe` de `dist/`.

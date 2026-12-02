@@ -2,6 +2,49 @@
 
 ---
 
+## [2026-11-24] Adicionar seleção de modelo GitHub Copilot
+
+Configurações agora oferece o modelo Auto ou os modelos disponíveis na conta Copilot, carregados
+após consentimento salvo e autenticação local. O modelo selecionado é persistido e usado em todas
+as operações Copilot; falhas ao consultar a lista são exibidas com retry, e seleções antigas são
+preservadas sem fallback silencioso.
+
+**Verificação:** `go test ./...`, 9 testes do SettingsModal, lint e build frontend passaram.
+O detector de qualidade da UI e `git diff --check` passaram. A validação visual no app desktop
+ficou pendente a pedido do usuário; não tentei fechar o app nem reconstruir o executável.
+Spec/plano em `docs/superpowers/`.
+
+---
+
+## [2026-11-08] Implementar provedor GitHub Copilot
+
+Adicionado GitHub Copilot como opção de IA por assinatura, com SDK Go, CLI Windows x64 pinado e
+empacotado junto à licença, login em console visível, status local e teste explícito. A UI exige
+consentimento de envio/tratamento de dados e o backend bloqueia geração sem ele. Sessões não
+habilitam ferramentas, store ou telemetry; tokens GitHub do ambiente não são herdados.
+
+**Verificação:** `go test ./...`, testes focados do SettingsModal, ESLint, build frontend,
+download/checksum/licença do CLI, teste do guard NSIS e `build.ps1 -PreflightOnly` passaram.
+`build.ps1` falhou ao tentar limpar `meeting-notes-dev.exe`, bloqueado pelo processo PID 42588;
+nenhum instalador foi coletado nem publicado. Login e geração real aguardam validação desktop
+após fechamento do processo e consentimento do usuário.
+
+---
+
+## [2026-11-07] Implementar provedor Google Gemini API
+
+Google Gemini API agora pode ser selecionada ao lado do Claude Code. A integração usa cliente
+HTTP Go, migration aditiva 023, validação local de consentimento, teste de conexão explícito,
+proteção da chave e registro do provedor/modelo no resumo. Configurações exige aceite de dados
+para o modelo Free e confirmação de cobrança para modelos pagos/customizados.
+
+**Verificação:** `go test ./...`, 14 testes frontend, ESLint, build frontend e
+`git diff --check` passaram. O build frontend mantém o aviso de chunk acima de 500 kB. Nenhuma
+chamada real foi feita; o smoke Free com projeto sem billing e texto sintético permanece
+pendente de autorização separada. Spec/plano em `docs/superpowers/`.
+
+---
+
 ## [2026-11-07] Publicar a release v2.11.0
 
 PR #59 foi mergeado em `master` (`8d82b4a`), a tag `v2.11.0` criada e a release publicada com

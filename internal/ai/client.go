@@ -17,6 +17,10 @@ type AIClient interface {
 	GenerateTasks(ctx context.Context, transcript, notes, customPrompt string) (tasks []TaskSuggestion, inputTokens, outputTokens int, err error)
 }
 
+type ModelAwareSummaryGenerator interface {
+	GenerateSummaryWithModel(ctx context.Context, transcript, notes, customPrompt string) (content, modelUsed string, inputTokens, outputTokens int, err error)
+}
+
 func buildInstruction(defaultInstruction, customPrompt string) string {
 	if customPrompt != "" {
 		return customPrompt

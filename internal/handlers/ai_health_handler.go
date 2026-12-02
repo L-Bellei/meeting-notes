@@ -6,18 +6,18 @@ import (
 )
 
 type AIHealthHandler struct {
-	ping func(ctx context.Context) (configured bool, err error)
+	ping func(ctx context.Context) (configured bool, valid *bool, err error)
 }
 
-func NewAIHealthHandler(ping func(context.Context) (bool, error)) *AIHealthHandler {
+func NewAIHealthHandler(ping func(context.Context) (bool, *bool, error)) *AIHealthHandler {
 	return &AIHealthHandler{ping: ping}
 }
 
 func (h *AIHealthHandler) Check(w http.ResponseWriter, r *http.Request) {
-	configured, err := h.ping(r.Context())
+	configured, valid, err := h.ping(r.Context())
 	if err != nil {
 		writeJSON(w, http.StatusOK, map[string]any{
-			"configured": true,
+			"configured": configured,
 			"valid":      false,
 			"error":      err.Error(),
 		})
@@ -27,5 +27,9 @@ func (h *AIHealthHandler) Check(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"configured": false})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"configured": true, "valid": true})
+	body := map[string]any{"configured": true}
+	if valid != nil {
+		body["valid"] = *valid
+	}
+	writeJSON(w, http.StatusOK, body)
 }

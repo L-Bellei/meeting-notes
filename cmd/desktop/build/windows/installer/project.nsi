@@ -111,6 +111,11 @@ Section
     File /r "..\..\bin\audio-service\*.*"
     SetOutPath $INSTDIR
 
+    # Bundle the unmodified GitHub Copilot CLI and its license
+    SetOutPath $INSTDIR\copilot-cli
+    File /r "..\..\bin\copilot-cli\*.*"
+    SetOutPath $INSTDIR
+
     CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
     CreateShortCut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
 

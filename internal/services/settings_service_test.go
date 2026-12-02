@@ -29,6 +29,18 @@ func TestSettingsService_GetAll_ReturnsMap(t *testing.T) {
 	if _, ok := m["ai_provider"]; !ok {
 		t.Error("expected ai_provider key")
 	}
+	if m["ai_provider"] != "claude-code" {
+		t.Errorf("ai_provider = %q, want claude-code", m["ai_provider"])
+	}
+	if m["gemini_model"] != "gemini-3.8-flash" {
+		t.Errorf("gemini_model = %q, want gemini-3.8-flash", m["gemini_model"])
+	}
+	if m["copilot_data_consent"] != "false" {
+		t.Errorf("copilot_data_consent = %q, want false", m["copilot_data_consent"])
+	}
+	if m["copilot_model"] != "auto" {
+		t.Errorf("copilot_model = %q, want auto", m["copilot_model"])
+	}
 }
 
 func TestSettingsService_Update_ClaudeCodeTokenAccepted(t *testing.T) {
@@ -49,6 +61,56 @@ func TestSettingsService_Update_AnthropicApiKeyRejected(t *testing.T) {
 	var ve *services.ValidationError
 	if !errors.As(err, &ve) {
 		t.Fatalf("expected *services.ValidationError, got %T: %v", err, err)
+	}
+}
+
+func TestSettingsService_Update_AIProviderAcceptedValues(t *testing.T) {
+	svc := newSettingsSvc(t)
+	for _, provider := range []string{"claude-code", "gemini-api", "github-copilot"} {
+		if err := svc.Update(context.Background(), map[string]string{"ai_provider": provider}); err != nil {
+			t.Fatalf("%s: %v", provider, err)
+		}
+	}
+	if err := svc.Update(context.Background(), map[string]string{"ai_provider": "gemini"}); err == nil {
+		t.Fatal("expected invalid provider to be rejected")
+	}
+}
+
+func TestSettingsService_Update_CopilotConsentAccepted(t *testing.T) {
+	svc := newSettingsSvc(t)
+	if err := svc.Update(context.Background(), map[string]string{"copilot_data_consent": "true"}); err != nil {
+		t.Fatalf("Update Copilot consent: %v", err)
+	}
+	m, _ := svc.GetAll(context.Background())
+	if m["copilot_data_consent"] != "true" {
+		t.Fatalf("copilot_data_consent = %q, want true", m["copilot_data_consent"])
+	}
+}
+
+func TestSettingsService_Update_CopilotModelAccepted(t *testing.T) {
+	svc := newSettingsSvc(t)
+	if err := svc.Update(context.Background(), map[string]string{"copilot_model": "claude-sonnet-4.5"}); err != nil {
+		t.Fatalf("Update Copilot model: %v", err)
+	}
+	m, err := svc.GetAll(context.Background())
+	if err != nil {
+		t.Fatalf("GetAll: %v", err)
+	}
+	if m["copilot_model"] != "claude-sonnet-4.5" {
+		t.Fatalf("copilot_model = %q, want claude-sonnet-4.5", m["copilot_model"])
+	}
+}
+
+func TestSettingsService_Update_GeminiSettingsAccepted(t *testing.T) {
+	svc := newSettingsSvc(t)
+	err := svc.Update(context.Background(), map[string]string{
+		"gemini_api_key":                  "key",
+		"gemini_model":                    "custom-model",
+		"gemini_free_data_consent":        "true",
+		"gemini_paid_model_confirmed_for": "custom-model",
+	})
+	if err != nil {
+		t.Fatalf("Update Gemini settings: %v", err)
 	}
 }
 
