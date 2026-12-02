@@ -75,7 +75,15 @@ func (s *SummaryService) Generate(ctx context.Context, meeting *models.Meeting, 
 	if meeting.Notes != nil {
 		notes = *meeting.Notes
 	}
-	content, inputTokens, outputTokens, err := s.ai.GenerateSummary(ctx, *meeting.Transcript, notes, customPrompt)
+	var content, modelUsed string
+	var inputTokens, outputTokens int
+	var err error
+	if modelAware, ok := s.ai.(ai.ModelAwareSummaryGenerator); ok {
+		content, modelUsed, inputTokens, outputTokens, err = modelAware.GenerateSummaryWithModel(ctx, *meeting.Transcript, notes, customPrompt)
+	} else {
+		content, inputTokens, outputTokens, err = s.ai.GenerateSummary(ctx, *meeting.Transcript, notes, customPrompt)
+		modelUsed = ai.ProviderClaudeCode
+	}
 	if err != nil {
 		return nil, mapAIError(err)
 	}
@@ -83,7 +91,7 @@ func (s *SummaryService) Generate(ctx context.Context, meeting *models.Meeting, 
 		ID:           uuid.New().String(),
 		MeetingID:    meeting.ID,
 		Content:      content,
-		ModelUsed:    "claude-code",
+		ModelUsed:    modelUsed,
 		InputTokens:  inputTokens,
 		OutputTokens: outputTokens,
 		CreatedAt:    time.Now().UTC(),

@@ -18,7 +18,9 @@ func TestRejectUntrustedOrigins(t *testing.T) {
 	}{
 		{name: "native request", wantStatus: http.StatusNoContent},
 		{name: "wails origin", origin: "http://wails.localhost", wantStatus: http.StatusNoContent},
+		{name: "wails development origin", origin: "http://wails.localhost:34115", wantStatus: http.StatusNoContent},
 		{name: "development origin", origin: "http://localhost:34115", wantStatus: http.StatusNoContent},
+		{name: "untrusted wails development port", origin: "http://wails.localhost:34116", wantStatus: http.StatusForbidden},
 		{name: "untrusted origin", origin: "https://example.com", wantStatus: http.StatusForbidden},
 	}
 

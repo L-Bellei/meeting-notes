@@ -5,7 +5,7 @@
 <h1 align="center">Meeting Notes</h1>
 
 <p align="center">
-  Grave reuniões, transcreva automaticamente e gere resumos, pontos-chave e tarefas com IA — tudo local, sem servidores externos.
+  Grave e transcreva reuniões localmente com Whisper; gere resumos, pontos-chave e tarefas usando o provedor de IA selecionado.
 </p>
 
 <p align="center">
@@ -19,13 +19,15 @@
 
 ## O que é
 
-**Meeting Notes** é um aplicativo desktop para Windows que automatiza o registro de reuniões. Ele captura o áudio do sistema ou microfone, transcreve a fala usando o modelo Whisper localmente e passa o conteúdo para Claude (Anthropic) ou GPT-4 (OpenAI), que produz automaticamente:
+**Meeting Notes** é um aplicativo desktop para Windows que automatiza o registro de reuniões. Ele captura o áudio do sistema ou microfone, transcreve a fala usando o modelo Whisper localmente e envia o conteúdo ao Claude Code, à Google Gemini API ou ao GitHub Copilot selecionado para produzir automaticamente:
 
 - Um **resumo** estruturado em parágrafos
 - **Pontos-chave** extraídos da conversa
 - **Tarefas** com responsável, prazo e prioridade
 
-Tudo fica armazenado em SQLite no próprio computador. Nenhum dado de reunião é enviado a servidores externos — as únicas chamadas de rede são para a API de IA configurada.
+Os dados ficam armazenados em SQLite no próprio computador. Quando a geração por IA é usada,
+o conteúdo da reunião é enviado ao provedor selecionado; o tratamento depende do provedor, do
+modelo e do nível gratuito/pago.
 
 ---
 
@@ -34,7 +36,7 @@ Tudo fica armazenado em SQLite no próprio computador. Nenhum dado de reunião �
 1. Baixe o instalador na [página de releases](https://github.com/L-Bellei/meeting-notes/releases/latest)
 2. Execute `meeting-notes-2.11.0-windows-amd64-installer.exe`
 3. Abra o **Meeting Notes** pelo menu Iniciar ou pelo ícone na área de trabalho
-4. Na primeira abertura, acesse **Configurações** (ícone de engrenagem) e insira sua chave de API
+4. Na primeira abertura, acesse **Configurações** (ícone de engrenagem), escolha o provedor de IA e configure sua credencial
 
 > **GPU NVIDIA** com drivers CUDA ≥ 12.4 é recomendado para transcrição rápida. O app funciona em CPU, mas é significativamente mais lento para modelos `medium` e `large`.
 
@@ -48,9 +50,12 @@ Ao iniciar, o app exibe uma tela de carregamento com três verificações sequen
 |---|---|
 | **Servidor HTTP** | Backend Go está ouvindo na porta alocada |
 | **Modelo de transcrição** | Serviço Python carregou o Whisper na memória |
-| **Chave da API** | Chave configurada é válida (testada com uma chamada mínima) |
+| **Configuração de IA** | Verifica a configuração local; Gemini não é validado remotamente nessa etapa |
 
-A interface principal só é exibida após todas as verificações passarem. Se o modelo de transcrição demorar (primeira execução, carregamento em GPU), o app continua funcional — reuniões podem ser criadas enquanto o modelo ainda carrega.
+A interface principal só é exibida após as verificações passarem. O health do Gemini não faz
+chamada de rede nem consome cota; use **Testar conexão** em Configurações para validar a chave.
+Se o modelo de transcrição demorar (primeira execução, carregamento em GPU), o app continua
+funcional — reuniões podem ser criadas enquanto o modelo ainda carrega.
 
 ---
 
@@ -89,19 +94,30 @@ Ao parar a gravação, o pipeline executa automaticamente (quando `auto_generate
 ```
 Parar gravação
   → Transcrever (Whisper)
-  → Gerar Resumo        (Claude / GPT)
-  → Gerar Pontos-chave  (Claude / GPT)
-  → Gerar Tarefas       (Claude / GPT)
+  → Gerar Resumo        (Claude Code / Google Gemini API / GitHub Copilot)
+  → Gerar Pontos-chave  (Claude Code / Google Gemini API / GitHub Copilot)
+  → Gerar Tarefas       (Claude Code / Google Gemini API / GitHub Copilot)
     → Criar card no Kanban (se o tema tiver auto-add ativado)
   → status: concluída
 ```
 
 **Provedores suportados:**
 
-| Provedor | Modelos |
-|---|---|
-| **Anthropic** | `claude-sonnet-4-6`, `claude-opus-4-7`, `claude-haiku-4-5` |
-| **OpenAI** | `gpt-4o`, `gpt-4o-mini`, `gpt-4-turbo` |
+| Provedor | Modelo inicial | Uso |
+|---|---|---|
+| **Claude Code** | Padrão da assinatura | Usa a assinatura do Claude Code configurada em Configurações → IA |
+| **Google Gemini API** | `gemini-3.8-flash` | Requer chave própria. O nível gratuito exige aceite de privacidade; modelos pagos/customizados exigem confirmação de cobrança |
+| **GitHub Copilot** | Automático | Usa a sessão iniciada pelo CLI Copilot incluído no app; exige login e confirmação explícita de envio de dados |
+
+O nível gratuito do Gemini pode usar prompts e respostas para melhoria de produtos Google,
+inclusive com revisão humana. Não envie conteúdo pessoal, confidencial ou sensível nesse nível.
+Verifique modelos, disponibilidade, limites e preços atuais na [documentação oficial da Gemini API](https://ai.google.dev/gemini-api/docs).
+
+O GitHub Copilot CLI é redistribuído sem modificações com sua licença em `copilot-cli/LICENSE.md`.
+As transcrições e respostas são enviadas ao GitHub Copilot e podem ser usadas conforme as
+configurações e termos aplicáveis à sua conta; confirme o aviso exibido em Configurações → IA
+antes de habilitar o provedor. O uso está sujeito à elegibilidade, cotas e políticas do seu plano
+Copilot. O login é feito em um console visível aberto pelo app.
 
 Você pode **reprocessar** uma reunião a qualquer momento (botão "Reprocessar") para regenerar resumo, pontos e tarefas com um modelo diferente ou após editar a transcrição.
 
@@ -165,7 +181,12 @@ Acesse pelo ícone de engrenagem na toolbar. Todas as configurações são persi
 
 ### Provedor de IA
 
-Escolha entre **Anthropic** e **OpenAI**. A chave de API é validada ao salvar (uma chamada mínima ao endpoint do provedor confirma se é válida).
+Escolha entre **Claude Code** (assinatura), **Google Gemini API** (chave própria) e **GitHub
+Copilot** (assinatura). O teste de conexão é explícito e envia um prompt ao provedor. As
+checagens periódicas de status não validam remotamente a chave Gemini nem geram conteúdo com
+Copilot. Para usar Gemini Free, Configurações exige confirmação sobre o uso de dados pela Google;
+para modelo pago/customizado, exige confirmação de cobrança. Para Copilot, exige consentimento
+explícito antes de habilitar o envio de transcrições e notas.
 
 ### Whisper
 
@@ -231,7 +252,7 @@ cmd/
   api/        → Servidor HTTP standalone (porta 8080, para desenvolvimento)
 
 internal/
-  ai/         → DynamicAIClient → AnthropicClient / OpenAIClient
+  ai/         → DynamicAIClient → ClaudeCodeClient / GeminiClient / CopilotClient
   audio/      → Cliente HTTP para o serviço Python
   config/     → Variáveis de ambiente e .env
   database/   → Conexão SQLite + migrations automáticas (embed)
@@ -309,11 +330,10 @@ O Wails inicia o servidor Go e o frontend Vite com hot-reload. O serviço Python
 
 ### Variáveis de ambiente
 
-Crie um `.env` na raiz (copiando `.env.example`):
+Crie um `.env` na raiz (copiando `.env.example`) para as configurações do serviço de áudio e
+do servidor:
 
 ```env
-ANTHROPIC_API_KEY=sk-ant-api03-...
-ANTHROPIC_MODEL=claude-sonnet-4-6
 AUDIO_SERVICE_URL=http://localhost:8765
 HTTP_PORT=8080
 WHISPER_LANGUAGE=pt
@@ -322,7 +342,9 @@ WHISPER_DEVICE=auto
 WHISPER_COMPUTE_TYPE=auto
 ```
 
-> Em produção (instalador), o `.env` fica em `%AppData%\Meeting Notes\.env`. As configurações também podem ser gerenciadas inteiramente pela interface gráfica.
+> A configuração dos provedores de IA é feita em Configurações → IA, não por variáveis
+> `ANTHROPIC_API_KEY` ou `GEMINI_API_KEY`. As chaves são armazenadas no SQLite local e nunca
+> devolvidas pelo endpoint de configurações.
 
 ### Servidor HTTP standalone
 
@@ -337,8 +359,10 @@ go run ./cmd/api/...
 # Go
 go test ./...
 
-# TypeScript (verificação de tipos)
-cd frontend && npx tsc --noEmit
+# Frontend
+npm --prefix frontend test
+npm --prefix frontend run lint
+npm --prefix frontend run build
 ```
 
 ### Build do instalador
@@ -354,27 +378,36 @@ cd frontend && npx tsc --noEmit
 .\build.ps1 -NoNSIS
 ```
 
-O caminho canônico exige Go, Node.js/npm, Wails CLI e o bundle do audio-service.
+O caminho canônico exige Go, Node.js/npm, Wails CLI e o bundle do audio-service. A build
+baixa automaticamente o GitHub Copilot CLI pinado e sua licença quando o bundle está
+ausente; o preflight é offline e exige que ele já esteja presente. Para prepará-lo antes:
+
+```powershell
+.\cmd\desktop\build\fetch-copilot-cli.ps1
+```
+
 NSIS é detectado pelo `PATH` ou pelo diretório padrão de instalação. O preflight
-interrompe a build se o serviço empacotado ou o whisper.cpp/Vulkan estiver ausente;
-ambos os formatos verificam o carregamento do whisper.cpp, executam o smoke test
-do `/health` e só então coletam o artefato.
-Se o Meeting Notes ou o serviço de áudio estiver aberto, o instalador/desinstalador
-aborta e orienta fechar o app antes de executar novamente; nenhum processo é encerrado
-à força.
+interrompe a build se algum bundle, licença ou checksum não estiver correto; ambos os
+formatos verificam o carregamento do whisper.cpp, executam o smoke test do `/health`
+e só então coletam o artefato. O instalador inclui `copilot-cli/` ao lado do executável.
+Se o Meeting Notes ou o serviço de áudio estiver aberto, o instalador/desinstalador aborta e
+orienta fechar os processos antes de executar novamente; nenhum processo é encerrado à força.
+Feche também o console interativo do Copilot antes de atualizar o app para evitar que o
+executável incluído fique bloqueado pelo Windows.
 
 ---
 
 ## API REST
 
-O servidor HTTP escuta somente em `127.0.0.1`; não fica acessível pela rede local. Requisições de navegador são aceitas apenas da origem do Wails e do Vite em desenvolvimento. A resposta de `GET /api/settings` não contém o token Claude; ela informa apenas `claude_code_token_configured`.
+O servidor HTTP escuta somente em `127.0.0.1`; não fica acessível pela rede local. Requisições de navegador são aceitas apenas da origem do Wails e do Vite em desenvolvimento. A resposta de `GET /api/settings` não contém as credenciais Claude ou Gemini; informa somente indicadores de configuração e o consentimento Copilot.
 
 ### Saúde
 
 | Método | Rota | Descrição |
 |---|---|---|
 | `GET` | `/health` | Status do servidor (`model_loaded`) |
-| `GET` | `/api/ai/health` | Valida se a chave de IA está configurada e funcional |
+| `GET` | `/api/ai/health` | Verifica configuração local; não valida a chave Gemini nem faz chamada remota |
+| `POST` | `/api/ai/test` | Teste explícito de conexão com o provedor selecionado; consome uso/cota do modelo |
 
 ### Temas
 

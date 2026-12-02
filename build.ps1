@@ -40,6 +40,11 @@ $AudioServiceExe  = Join-Path $AudioServiceSrc "audio-service.exe"
 $WhisperCli       = Join-Path $ProjectRoot "audio-service\vendor\whispercpp\whisper-cli.exe"
 $BundledCli       = Join-Path $AudioServiceSrc "_internal\whispercpp\whisper-cli.exe"
 $BundledCliDest   = Join-Path $AudioServiceDest "_internal\whispercpp\whisper-cli.exe"
+$CopilotCliSrc    = Join-Path $WailsDir "build\copilot-cli"
+$CopilotCliDest   = Join-Path $WailsDir "build\bin\copilot-cli"
+$CopilotCliExe    = Join-Path $CopilotCliSrc "copilot.exe"
+$CopilotCliLicense = Join-Path $CopilotCliSrc "LICENSE.md"
+$CopilotFetchScript = Join-Path $WailsDir "build\fetch-copilot-cli.ps1"
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -129,6 +134,37 @@ if (-not (Test-Path $BundledCli -PathType Leaf)) {
     exit 1
 }
 
+$CopilotVersion = (Get-Content (Join-Path $WailsDir "build\copilot-cli.version") -Raw).Trim()
+$CopilotExpectedHash = (Get-Content (Join-Path $WailsDir "build\copilot-cli.sha256") -Raw).Trim()
+$CopilotLicenseExpectedHash = (Get-Content (Join-Path $WailsDir "build\copilot-cli-license.sha256") -Raw).Trim()
+if (-not (Test-Path $CopilotCliExe -PathType Leaf) -or -not (Test-Path $CopilotCliLicense -PathType Leaf)) {
+    if ($PreflightOnly) {
+        Write-Fail "GitHub Copilot CLI v$CopilotVersion ou a licença não encontrados em: $CopilotCliSrc"
+        Write-Host "  Obtenha e verifique o bundle com: .\cmd\desktop\build\fetch-copilot-cli.ps1" -ForegroundColor Yellow
+        exit 1
+    }
+
+    Write-Step "Obtendo GitHub Copilot CLI v$CopilotVersion"
+    & $CopilotFetchScript
+    if (-not (Test-Path $CopilotCliExe -PathType Leaf) -or -not (Test-Path $CopilotCliLicense -PathType Leaf)) {
+        Write-Fail "O bundle do GitHub Copilot CLI não foi preparado corretamente."
+        exit 1
+    }
+}
+$CopilotActualHash = (Get-FileHash -LiteralPath $CopilotCliExe -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($CopilotActualHash -ne $CopilotExpectedHash) {
+    Write-Fail "SHA-256 inválido para o GitHub Copilot CLI v$CopilotVersion."
+    Write-Host "  Esperado: $CopilotExpectedHash" -ForegroundColor Yellow
+    Write-Host "  Recebido: $CopilotActualHash" -ForegroundColor Yellow
+    exit 1
+}
+$CopilotLicenseActualHash = (Get-FileHash -LiteralPath $CopilotCliLicense -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($CopilotLicenseActualHash -ne $CopilotLicenseExpectedHash) {
+    Write-Fail "A licença empacotada do GitHub Copilot CLI v$CopilotVersion não corresponde ao arquivo pinado."
+    exit 1
+}
+Write-Ok "GitHub Copilot CLI v$CopilotVersion verificado por SHA-256"
+
 if ($PreflightOnly) {
     Write-Ok "Preflight concluído; testes e build não foram executados."
     exit 0
@@ -183,7 +219,14 @@ Write-Step "Copiando bundle do audio-service"
 Copy-Item $AudioServiceSrc $AudioServiceDest -Recurse -Force
 Write-Ok "audio-service copiado para build\bin"
 
-# Step 3: smoke test — whisper.cpp deve carregar suas DLLs empacotadas
+# Step 3: copy the unmodified Copilot CLI and its version-matched license
+Write-Step "Copiando GitHub Copilot CLI v$CopilotVersion"
+New-Item -ItemType Directory -Path $CopilotCliDest -Force | Out-Null
+Copy-Item -LiteralPath $CopilotCliExe -Destination $CopilotCliDest -Force
+Copy-Item -LiteralPath $CopilotCliLicense -Destination $CopilotCliDest -Force
+Write-Ok "GitHub Copilot CLI e licença copiados para build\bin"
+
+# Step 4: smoke test — whisper.cpp deve carregar suas DLLs empacotadas
 Write-Step "Smoke test do whisper.cpp empacotado"
 & $BundledCliDest --help *> $null
 $whisperCliExit = $LASTEXITCODE
@@ -193,7 +236,7 @@ if ($whisperCliExit -ne 0) {
 }
 Write-Ok "whisper-cli.exe smoke test: OK"
 
-# Step 4: smoke test — o exe empacotado precisa subir e responder /health
+# Step 5: smoke test — o exe empacotado precisa subir e responder /health
 Write-Step "Smoke test do audio-service empacotado"
 
 $SmokePort = 8877
@@ -263,7 +306,7 @@ if (-not $smokeOk) {
 Write-Ok "audio-service smoke test: OK ($smokeSecs s)"
 
 if (-not $NoNSIS) {
-    # Step 5: regenerate wails_tools.nsh and run NSIS (no -clean, audio-service survives)
+    # Step 6: regenerate wails_tools.nsh and run NSIS (no -clean, bundled services survive)
     Push-Location $WailsDir
     wails build -nsis
     $nsisExit = $LASTEXITCODE
@@ -304,12 +347,17 @@ $stagedDest = Join-Path $DistDir "$([System.IO.Path]::GetFileNameWithoutExtensio
 
 try {
     if ($NoNSIS) {
-        Compress-Archive -Path @($src.FullName, $AudioServiceDest) -DestinationPath $stagedDest -CompressionLevel Optimal
+        Compress-Archive -Path @($src.FullName, $AudioServiceDest, $CopilotCliDest) -DestinationPath $stagedDest -CompressionLevel Optimal
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         $archive = [System.IO.Compression.ZipFile]::OpenRead($stagedDest)
         try {
             $entries = @($archive.Entries | ForEach-Object { $_.FullName.Replace("\", "/") })
-            $requiredEntries = @($src.Name, "audio-service/audio-service.exe")
+            $requiredEntries = @(
+                $src.Name,
+                "audio-service/audio-service.exe",
+                "copilot-cli/copilot.exe",
+                "copilot-cli/LICENSE.md"
+            )
             foreach ($entry in $requiredEntries) {
                 if ($entry -notin $entries) {
                     Write-Fail "O ZIP portátil não contém o arquivo esperado: $entry"

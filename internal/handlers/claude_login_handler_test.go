@@ -82,8 +82,8 @@ func TestAITestHandler_Test_AuthError(t *testing.T) {
 	if msg == "" {
 		t.Fatal("want error field")
 	}
-	if !strings.Contains(msg, "reconecte") {
-		t.Fatalf("want message containing 'reconecte', got %q", msg)
+	if !strings.Contains(msg, "autenticação inválida") {
+		t.Fatalf("want an actionable provider authentication message, got %q", msg)
 	}
 }
 
@@ -100,4 +100,3 @@ func TestAITestHandler_Test_GenericError(t *testing.T) {
 		t.Fatalf("want error=boom, got %v", body)
 	}
 }
-

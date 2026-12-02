@@ -3,9 +3,10 @@ package httpmiddleware
 import "net/http"
 
 var allowedLocalOrigins = map[string]struct{}{
-	"http://localhost:34115":  {},
-	"http://wails.localhost":  {},
-	"https://wails.localhost": {},
+	"http://localhost:34115":       {},
+	"http://wails.localhost":       {},
+	"http://wails.localhost:34115": {},
+	"https://wails.localhost":      {},
 }
 
 func AllowedLocalOrigins() []string {

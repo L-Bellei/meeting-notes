@@ -1,7 +1,33 @@
-# Estado do Projeto — 2026-11-07
+# Estado do Projeto — 2026-11-24
+
+## GitHub Copilot — seleção de modelo
+
+- Configuração `copilot_model` adicionada com migration 025 e default `auto`; o valor escolhido
+  segue no resumo registrado e é aplicado a resumo, pontos-chave, tarefas e teste de conexão.
+- A lista vem do SDK oficial após confirmar consentimento salvo e autenticação local; listar modelos
+  não envia prompt nem transcrição. A UI mantém visível um modelo salvo que não apareça na lista.
+- Testes Go completos, 9 testes do SettingsModal, lint e build frontend passaram; detector de UI e
+  `git diff --check` também passaram.
+- A validação visual no desktop nativo ficou pendente por decisão do usuário; o processo aberto não
+  foi encerrado nem substituído.
+
+## GitHub Copilot — implementação do provedor
+
+- Provider, consentimento persistido e gate no backend implementados; Claude e Gemini continuam
+  selecionáveis. SDK Go oficial `v1.0.29`; CLI Windows x64 `v1.0.107` distribuído sem alteração,
+  com hashes pinados e licença incluída.
+- O login e o SDK compartilham um `COPILOT_HOME` dedicado. O processo não herda tokens GitHub do
+  ambiente; sessões usam `ModeCopilotCli`, sem ferramentas, telemetry/store, e são removidas ao final.
+- Passaram `go test ./...`, testes focados do SettingsModal, ESLint, build frontend, validação do
+  script de download/checksum/licença e `build.ps1 -PreflightOnly`.
+- `build.ps1` iniciou a build canônica, mas Wails não pôde substituir
+  `cmd/desktop/build/bin/meeting-notes-dev.exe`: PID 42588 está usando o arquivo. Não houve
+  instalador validado. O usuário depois confirmou login e geração real no app desktop.
+- A validação visual do novo seletor de modelos no app nativo segue pendente a pedido do usuário.
+  A validação do instalador canônico também não foi repetida; não criar tag nem publicar sem ela.
 
 ## Sessão
-- **`master` (`8d82b4a`)** contém o PR #59 e as melhorias de engenharia.
+- Base em **`master` (`42a0e31`)**, com a implementação Gemini ainda não commitada nesta sessão.
 - **v2.10.1 publicada** com o instalador `meeting-notes-2.10.1-windows-amd64-installer.exe`.
 - **v2.11.0 publicada** com o instalador `meeting-notes-2.11.0-windows-amd64-installer.exe`
   (648,6 MB; SHA-256 `65E4C7E03BF17922B6CA2938984F201A3B4ED87E0D56FEFD5A3BBAE3F3DDD541`).
@@ -13,10 +39,22 @@
 
 **Etapas 1–5, proteção NSIS e reparent de temas por teclado concluídos** pelo ciclo brainstorm → plan → implement → review → finish.
 
+## Implementação — Google Gemini API
+
+- Implementação concluída: cliente Gemini HTTP, seleção/persistência do provedor, migration
+  aditiva 023, health sem rede, teste explícito, consentimentos Free/pago na UI e registro do
+  provedor/modelo nos resumos. Claude Code continua selecionável.
+- Validação automatizada: `go test ./...`, 14 testes frontend, ESLint e build frontend passaram.
+  Nenhuma chamada real à API foi feita.
+- Spec: `docs/superpowers/specs/2026-11-07-google-gemini-api-provider-design.md`.
+- Plano: `docs/superpowers/plans/2026-11-07-google-gemini-api-provider.md`; apenas o smoke manual
+  externo permanece pendente, sujeito a autorização separada.
+
 ## Próximo passo imediato
 
-Iniciar o brainstorm da feature de notificações nativas do Windows quando o processamento de
-uma reunião termina; ela consta como acordada no backlog, mas ainda não foi especificada.
+O smoke real Gemini exige autorização separada, chave inserida localmente, projeto Free sem
+billing e texto sintético. Não chamar a API sem essa autorização. Notificações nativas do
+Windows continuam no backlog, sem brainstorm ou implementação.
 
 ## Release v2.11.0
 

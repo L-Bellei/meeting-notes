@@ -15,6 +15,7 @@ __pycache__/
 # o `wails build` os regenera com o logo default do Wails — foi assim que as
 # v2.6.0-v2.8.0 saíram com o "W" no exe e no instalador (ver DECISIONS 2026-08-29).
 /cmd/desktop/build/bin/
+/cmd/desktop/build/copilot-cli/
 /cmd/desktop/build/windows/tray.ico
 /cmd/desktop/build/windows/wails_tools.nsh
 /cmd/desktop/build/windows/info.json

@@ -59,11 +59,12 @@ func (h *SettingsHandler) Update(w http.ResponseWriter, r *http.Request) {
 func publicSettings(settings map[string]string) map[string]any {
 	public := make(map[string]any, len(settings))
 	for key, value := range settings {
-		if key == "claude_code_token" {
+		if key == "claude_code_token" || key == "gemini_api_key" {
 			continue
 		}
 		public[key] = value
 	}
 	public["claude_code_token_configured"] = settings["claude_code_token"] != ""
+	public["gemini_api_key_configured"] = settings["gemini_api_key"] != ""
 	return public
 }

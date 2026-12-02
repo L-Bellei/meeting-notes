@@ -79,6 +79,37 @@ func TestSettingsHandler_RedactsClaudeToken(t *testing.T) {
 	assertRedacted(t, getRec.Body.Bytes())
 }
 
+func TestSettingsHandler_RedactsGeminiKey(t *testing.T) {
+	h := newSettingsHandler(t)
+	const key = "test-gemini-secret"
+	body, _ := json.Marshal(map[string]string{"gemini_api_key": key})
+	updateReq := httptest.NewRequest(http.MethodPut, "/api/settings", bytes.NewReader(body))
+	updateReq.Header.Set("Content-Type", "application/json")
+	updateRec := httptest.NewRecorder()
+	h.Update(updateRec, updateReq)
+	if updateRec.Code != http.StatusOK {
+		t.Fatalf("update status = %d, want 200", updateRec.Code)
+	}
+	for _, response := range [][]byte{updateRec.Body.Bytes()} {
+		if bytes.Contains(response, []byte(key)) || bytes.Contains(response, []byte(`"gemini_api_key"`)) {
+			t.Fatalf("response exposed Gemini key: %s", response)
+		}
+		var settings map[string]any
+		if err := json.Unmarshal(response, &settings); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		if settings["gemini_api_key_configured"] != true {
+			t.Fatalf("gemini_api_key_configured = %v, want true", settings["gemini_api_key_configured"])
+		}
+	}
+
+	getRec := httptest.NewRecorder()
+	h.Get(getRec, httptest.NewRequest(http.MethodGet, "/api/settings", nil))
+	if bytes.Contains(getRec.Body.Bytes(), []byte(key)) || bytes.Contains(getRec.Body.Bytes(), []byte(`"gemini_api_key"`)) {
+		t.Fatalf("GET exposed Gemini key: %s", getRec.Body.String())
+	}
+}
+
 func TestSettingsHandler_Update_OK(t *testing.T) {
 	h := newSettingsHandler(t)
 	body, _ := json.Marshal(map[string]string{"user_name": "Leonardo"})
@@ -100,7 +131,7 @@ func TestSettingsHandler_Update_OK(t *testing.T) {
 
 func TestSettingsHandler_Update_InvalidProvider(t *testing.T) {
 	h := newSettingsHandler(t)
-	body, _ := json.Marshal(map[string]string{"ai_provider": "gemini"})
+	body, _ := json.Marshal(map[string]string{"ai_provider": "unknown-provider"})
 	req := httptest.NewRequest(http.MethodPut, "/api/settings", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()

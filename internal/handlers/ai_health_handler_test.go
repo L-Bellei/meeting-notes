@@ -12,8 +12,8 @@ import (
 )
 
 func TestAIHealthHandler_NotConfigured(t *testing.T) {
-	h := handlers.NewAIHealthHandler(func(_ context.Context) (bool, error) {
-		return false, nil
+	h := handlers.NewAIHealthHandler(func(_ context.Context) (bool, *bool, error) {
+		return false, nil, nil
 	})
 	w := httptest.NewRecorder()
 	h.Check(w, httptest.NewRequest(http.MethodGet, "/api/ai/health", nil))
@@ -28,8 +28,9 @@ func TestAIHealthHandler_NotConfigured(t *testing.T) {
 }
 
 func TestAIHealthHandler_ValidKey(t *testing.T) {
-	h := handlers.NewAIHealthHandler(func(_ context.Context) (bool, error) {
-		return true, nil
+	h := handlers.NewAIHealthHandler(func(_ context.Context) (bool, *bool, error) {
+		valid := true
+		return true, &valid, nil
 	})
 	w := httptest.NewRecorder()
 	h.Check(w, httptest.NewRequest(http.MethodGet, "/api/ai/health", nil))
@@ -41,8 +42,8 @@ func TestAIHealthHandler_ValidKey(t *testing.T) {
 }
 
 func TestAIHealthHandler_InvalidKey(t *testing.T) {
-	h := handlers.NewAIHealthHandler(func(_ context.Context) (bool, error) {
-		return true, errors.New("authentication_error")
+	h := handlers.NewAIHealthHandler(func(_ context.Context) (bool, *bool, error) {
+		return true, nil, errors.New("authentication_error")
 	})
 	w := httptest.NewRecorder()
 	h.Check(w, httptest.NewRequest(http.MethodGet, "/api/ai/health", nil))
@@ -53,5 +54,23 @@ func TestAIHealthHandler_InvalidKey(t *testing.T) {
 	}
 	if body["error"] == nil {
 		t.Fatal("want error field")
+	}
+}
+
+func TestAIHealthHandler_GeminiConfiguredWithoutRemoteValidation(t *testing.T) {
+	h := handlers.NewAIHealthHandler(func(_ context.Context) (bool, *bool, error) {
+		return true, nil, nil
+	})
+	w := httptest.NewRecorder()
+	h.Check(w, httptest.NewRequest(http.MethodGet, "/api/ai/health", nil))
+	var body map[string]any
+	if err := json.NewDecoder(w.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body["configured"] != true {
+		t.Fatalf("want configured=true, got %v", body)
+	}
+	if _, ok := body["valid"]; ok {
+		t.Fatalf("health must not claim remote Gemini validation: %v", body)
 	}
 }

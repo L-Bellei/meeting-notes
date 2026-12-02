@@ -201,19 +201,21 @@ func main() {
 	r.Get("/api/search", searchHandler.Search)
 	r.Get("/api/logs", logHandler.List)
 
-	aiHealthHandler := handlers.NewAIHealthHandler(func(ctx context.Context) (bool, error) {
+	aiHealthHandler := handlers.NewAIHealthHandler(func(ctx context.Context) (bool, *bool, error) {
 		return ai.Ping(ctx, settingsRepo)
 	})
 	r.Get("/api/ai/health", aiHealthHandler.Check)
+	copilotModelsHandler := handlers.NewCopilotModelsHandler(func(ctx context.Context) ([]ai.CopilotModelOption, error) {
+		return ai.ListCopilotModels(ctx, settingsRepo)
+	})
+	r.Get("/api/ai/copilot/models", copilotModelsHandler.List)
 
 	claudeLoginHandler := handlers.NewClaudeLoginHandler(ai.LaunchSetupToken)
 	r.Post("/api/ai/claude-login", claudeLoginHandler.Login)
+	copilotLoginHandler := handlers.NewCopilotLoginHandler(ai.LaunchCopilotLogin)
+	r.Post("/api/ai/copilot-login", copilotLoginHandler.Login)
 	aiTestHandler := handlers.NewAITestHandler(func(ctx context.Context) error {
-		m, err := settingsRepo.GetAll(ctx)
-		if err != nil {
-			return err
-		}
-		return ai.TestConnection(ctx, m["claude_code_token"], m["claude_code_model"])
+		return ai.TestConfiguredConnection(ctx, settingsRepo)
 	})
 	r.Post("/api/ai/test", aiTestHandler.Test)
 

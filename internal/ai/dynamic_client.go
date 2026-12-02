@@ -10,32 +10,72 @@ type SettingsReader interface {
 	GetAll(ctx context.Context) (map[string]string, error)
 }
 
+const (
+	ProviderClaudeCode    = "claude-code"
+	ProviderGeminiAPI     = "gemini-api"
+	ProviderGitHubCopilot = "github-copilot"
+)
+
 type DynamicAIClient struct {
-	settings SettingsReader
+	settings             SettingsReader
+	copilotClientFactory func(model string) AIClient
 }
 
 func NewDynamicAIClient(settings SettingsReader) *DynamicAIClient {
-	return &DynamicAIClient{settings: settings}
+	return &DynamicAIClient{
+		settings: settings,
+		copilotClientFactory: func(model string) AIClient {
+			return NewCopilotClient(model)
+		},
+	}
 }
 
 func (d *DynamicAIClient) resolve(ctx context.Context) (AIClient, error) {
+	client, _, err := d.resolveWithModel(ctx)
+	return client, err
+}
+
+func (d *DynamicAIClient) resolveWithModel(ctx context.Context) (AIClient, string, error) {
 	m, err := d.settings.GetAll(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("read settings: %w", err)
+		return nil, "", fmt.Errorf("read settings: %w", err)
 	}
-	token := m["claude_code_token"]
-	if token == "" {
-		return nil, fmt.Errorf("%w (conecte com Claude nas Configurações)", ErrNotConfigured)
+	switch provider := selectedProvider(m); provider {
+	case ProviderClaudeCode:
+		token := m["claude_code_token"]
+		if token == "" {
+			return nil, "", fmt.Errorf("%w (conecte com Claude nas Configurações)", ErrNotConfigured)
+		}
+		return NewClaudeCodeClient(token, m["claude_code_model"]), ProviderClaudeCode, nil
+	case ProviderGeminiAPI:
+		if err := validateGeminiConfiguration(m); err != nil {
+			return nil, "", err
+		}
+		model := normalizedGeminiModel(m["gemini_model"])
+		return NewGeminiClient(m["gemini_api_key"], model), ProviderGeminiAPI + ":" + model, nil
+	case ProviderGitHubCopilot:
+		if err := validateCopilotConfiguration(m); err != nil {
+			return nil, "", err
+		}
+		model := normalizedCopilotModel(m["copilot_model"])
+		return d.copilotClientFactory(model), ProviderGitHubCopilot + ":" + model, nil
+	default:
+		return nil, "", fmt.Errorf("unsupported AI provider %q", provider)
 	}
-	return NewClaudeCodeClient(token, m["claude_code_model"]), nil
 }
 
 func (d *DynamicAIClient) GenerateSummary(ctx context.Context, transcript, notes, customPrompt string) (string, int, int, error) {
-	c, err := d.resolve(ctx)
+	content, _, inputTokens, outputTokens, err := d.GenerateSummaryWithModel(ctx, transcript, notes, customPrompt)
+	return content, inputTokens, outputTokens, err
+}
+
+func (d *DynamicAIClient) GenerateSummaryWithModel(ctx context.Context, transcript, notes, customPrompt string) (string, string, int, int, error) {
+	c, modelUsed, err := d.resolveWithModel(ctx)
 	if err != nil {
-		return "", 0, 0, err
+		return "", "", 0, 0, err
 	}
-	return c.GenerateSummary(ctx, transcript, notes, customPrompt)
+	content, inputTokens, outputTokens, err := c.GenerateSummary(ctx, transcript, notes, customPrompt)
+	return content, modelUsed, inputTokens, outputTokens, err
 }
 
 func (d *DynamicAIClient) GenerateKeyPoints(ctx context.Context, transcript, notes, customPrompt string) ([]string, int, int, error) {

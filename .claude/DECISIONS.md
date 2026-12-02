@@ -4,6 +4,70 @@ Registro de decisões transversais ao projeto. Decisões específicas de cada fe
 
 ---
 
+## [2026-11-24] Permitir selecionar modelo do GitHub Copilot
+
+**Contexto:** O usuário confirmou que quer escolher o modelo Copilot usado nas gerações, sem
+alterar a seleção existente de provedor nem os modelos de Claude e Gemini.
+
+**Escolhas:** Consultar o catálogo da conta pelo SDK oficial; manter `auto` como padrão; persistir
+em `copilot_model` no SQLite local. Resumo, pontos-chave, tarefas e teste explícito usam o mesmo
+modelo selecionado. A consulta exige provedor/consentimento salvos e autenticação do usuário, mas
+não envia prompt nem transcrição. Preservar no seletor um modelo persistido ausente do catálogo e
+não fazer fallback automático.
+
+**Validação:** Suites Go, testes do SettingsModal, lint, build frontend, detector e `git diff
+--check` passaram. Validação visual no app nativo ficou pendente por escolha explícita do usuário.
+
+---
+
+## [2026-11-08] Adicionar GitHub Copilot como provedor por assinatura
+
+**Contexto:** O usuário quer aproveitar sua assinatura Copilot no Meeting Notes, sem chave de
+API adicional, e aprovou a implementação com login em console visível e confirmação explícita
+sobre envio/tratamento de dados.
+
+**Escolhas:** Usar o Go SDK oficial `github.com/github/copilot-sdk/go v1.0.29` e empacotar sem
+modificação o asset Windows x64 do Copilot CLI `v1.0.107`, com SHA-256 pinado para o ZIP, o
+executável extraído e o `LICENSE.md`. O build canônico obtém o bundle quando ausente; o preflight
+permanece offline. O instalador e o ZIP portátil incluem o CLI e a licença.
+
+**Privacidade e isolamento:** Consentimento `copilot_data_consent` é obrigatório no frontend e
+validado no cliente dinâmico, inclusive em geração automática. Login e SDK compartilham um
+`COPILOT_HOME` dedicado; tokens GitHub herdados do ambiente são removidos. Geração usa
+`ModeEmpty`, seleção de modelo `auto`, nenhuma ferramenta, sessão curta sem store/telemetry e
+remoção da sessão/runtime no cleanup. Health só consulta autenticação local; somente o teste
+explícito envia um prompt.
+
+**Validação:** Suites Go, testes de UI, lint, build frontend, fetch/checksum/licença e preflight
+passaram. A build completa está pendente porque o processo `meeting-notes-dev.exe` PID 42588
+mantém o executável bloqueado. Ainda não houve login ou chamada real ao Copilot.
+
+---
+
+## [2026-11-07] Adicionar Google Gemini API sem remover Claude Code
+
+**Contexto:** O usuário quer experimentar a cota gratuita do Gemini e tornar Google AI uma
+opção selecionável. No início do brainstorm, o código resolvia somente `claude-code`;
+`ai_provider` sobrevivia como registro legado e não podia ser escrito pela UI. A assinatura
+Google AI Plus não inclui consumo da Gemini Developer API.
+
+**Escolhas do brainstorm:** manter Claude Code e adicionar `gemini-api`; usar
+`gemini-3.8-flash` como modelo Free inicial e permitir modelos pagos/customizados. A chave fica
+no SQLite local, não é retornada pela API e não será criptografada em repouso, seguindo o padrão
+atual do token Claude. A UI exige aceite do aviso de dados antes de habilitar modelo Free e
+confirmação de cobrança em Configurações ao selecionar modelo pago. Teste real: projeto sem
+billing e transcrição sintética, sem dados de reunião.
+
+**Limites:** nenhuma chamada de rede em health checks; sem retry ou fallback silencioso; sem
+instalação de CLI ou runtime. A exclusividade de provider da decisão de 2026-08-29 fica
+superada, mas o fluxo Claude Code e suas restrições permanecem inalterados. A política de
+dados, disponibilidade e preço do Gemini dependem do modelo e podem mudar.
+
+**Status:** implementação concluída e validada sem rede real; smoke do nível gratuito permanece
+pendente de autorização separada e chave inserida localmente.
+
+---
+
 ## [2026-11-06] Tornar o reparent de temas acessível por teclado
 
 **Contexto:** A reorganização de temas dependia exclusivamente de arraste com ponteiro,
